@@ -46,11 +46,9 @@ export const singleSendUTXO = async (address: string, feeRate: number, amount: n
 
   let psbt = singleSendUTXOPsbt(wallet, response.data, networkType, redeemFee, address, amount);
   let signedPsbt = wallet.signPsbt(psbt, wallet.ecPair)
-
-  const txHex = signedPsbt.extractTransaction().toHex();
-
-  const txId = await pushBTCpmt(txHex, networkType);
+  const tx = signedPsbt.extractTransaction();
 
   await setUtxoFlag(0);
-  return { isSuccess: true, data: txId };
+  
+  return { isSuccess: true, data: tx };
 }
