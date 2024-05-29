@@ -1,152 +1,103 @@
 import { Request, Response, Router } from "express";
-import { inscribe } from "../controller/inscribe.controller";
-import { inscribeBulkText } from "../controller/inscribe.bulk.controller";
-import { isValidBitcoinAddress } from "../utils/validationAddress";
+import { IFile, ITextInscription, IFileInscription, IDelegateInscription } from "../utils/types";
 
-// Create a new instance of the Express Router
+// Create a new instance of the Estimation Fee Router
 export const InscriptionRouter = Router();
 
-interface IFile {
-    mimetype: string,
-    data: Buffer
-}
-
-// @route    POST api/inscribe/text
-// @desc     Text Inscription
+// @route    POST api/estimate/text
+// @desc     Estimate Text Inscription Fee
 // @access   Private
 InscriptionRouter.post(
     "/text",
     async (req: Request, res: Response) => {
         try {
-            if (!(req.body.receiveAddress && req.body.content && req.body.feeRate && req.body.padding)) {
-                let error = [];
-                if (!req.body.receiveAddress) { error.push({ receiveAddress: 'Receive Address is required' }) }
-                if (!req.body.content) { error.push({ content: 'Content is required' }) }
-                if (!req.body.feeRate) { error.push({ feeRate: 'FeeRate is required' }) }
-                if (!req.body.padding) { error.push({ padding: 'Padding is required' }) }
-                res.status(400).send({ error: { type: 0, data: error } })
-            } else {
-                if (!isValidBitcoinAddress(req.body.receiveAddress)) {
-                    res.status(400).send({ error: { type: 2, data: 'This address is not valid address.' } })
-                } else {
-                    const receiveAddress = req.body.receiveAddress;
-                    const content = req.body.content;
-                    const feeRate = req.body.feeRate;
-                    const padding = req.body.padding;
-
-                    const response = await inscribe(
-                        'text',
-                        'text/plain',
-                        receiveAddress,
-                        content,
-                        feeRate,
-                        padding
-                    );
-                    if (response.isSuccess) {
-                        res.status(200).send({ tx: response.data })
-                    } else {
-                        res.status(400).send({ error: { type: 1, data: response.data } })
-                    }
-                }
-            }
-        } catch (error: any) {
-            console.error(error);
-            return res.status(400).send({ error });
-        }
-    }
-);
-
-// @route    POST api/inscribe/bulk-text
-// @desc     Text Inscription
-// @access   Private
-InscriptionRouter.post(
-    "/bulk-text",
-    async (req: Request, res: Response) => {
-        try {
             if (!(req.body.receiveAddress && req.body.contents && req.body.feeRate && req.body.padding)) {
                 let error = [];
-                if (!req.body.receiveAddress) { error.push({ receiveAddress: 'Receive Address is required' }) }
-                if (!req.body.contents) { error.push({ content: 'Content is required' }) }
+                if (!req.body.receiveAddress) { error.push({ receiveAddress: 'ReceiveAddress is required' }) }
+                if (!req.body.contents) { error.push({ contents: 'Content is required' }) }
                 if (!req.body.feeRate) { error.push({ feeRate: 'FeeRate is required' }) }
                 if (!req.body.padding) { error.push({ padding: 'Padding is required' }) }
+                
                 res.status(400).send({ error: { type: 0, data: error } })
             } else {
-
-                if (!isValidBitcoinAddress(req.body.receiveAddress)) {
-                    res.status(400).send({ error: { type: 2, data: 'This address is not valid address.' } })
-                } else {
-
-                    const receiveAddress = req.body.receiveAddress;
-                    const content: Array<string> = JSON.parse(req.body.contents).data;
-                    const feeRate = req.body.feeRate;
-                    const padding = req.body.padding;
-                    const response = await inscribeBulkText(
-                        receiveAddress,
-                        content,
-                        feeRate,
-                        padding
-                    );
-                    if (response.isSuccess) {
-                        res.status(200).send({ tx: response.data })
-                    } else {
-                        res.status(400).send({ error: { type: 1, data: response.data } })
-                    }
-                }
+                const feeRate: number = +req.body.feeRate;
+                const padding: number = +req.body.padding;
+                const metadata: JSON = JSON.parse(req.body.metadata);
+                const contents: Array<string> = req.body.contents.split(',');
+                const textInscriptionData: ITextInscription = { ...req.body, feeRate: feeRate, padding: padding, metadata: metadata, contents: contents }
+                
+                console.log('textInscriptionData =>', textInscriptionData)
             }
         } catch (error: any) {
             console.error(error);
-            return res.status(400).send({ error });
+            return res.status(400).send({ error: error });
         }
     }
 );
 
-// @route    POST api/inscribe/file
-// @desc     File Inscription
+// @route    POST api/estimate/file
+// @desc     Estimate File Inscription Fee
 // @access   Private
 InscriptionRouter.post(
     "/file",
     async (req: Request, res: Response) => {
         try {
-            if (req.files === null) {
-                return res.status(400).json({ msg: 'No file uploaded' });
-            }
-            if (!(req.body.receiveAddress && req.body.feeRate && req.body.padding)) {
+            if (!(req.body.receiveAddress && req.files?.files && req.body.feeRate && req.body.padding)) {
                 let error = [];
-                if (!req.body.receiveAddress) { error.push({ receiveAddress: 'Receive Address is required' }) }
+                if (!req.body.receiveAddress) { error.push({ receiveAddress: 'ReceiveAddress is required' }) }
+                if (!req.files?.files) { error.push({ file: 'File is required' }) }
                 if (!req.body.feeRate) { error.push({ feeRate: 'FeeRate is required' }) }
                 if (!req.body.padding) { error.push({ padding: 'Padding is required' }) }
+                
                 res.status(400).send({ error: { type: 0, data: error } })
             } else {
-
-                if (!isValidBitcoinAddress(req.body.receiveAddress)) {
-                    res.status(400).send({ error: { type: 2, data: 'This address is not valid address.' } })
-                } else {
-                    const receiveAddress = req.body.receiveAddress;
-                    const feeRate: number = +req.body.feeRate;
-                    const padding: number = +req.body.padding;
-                    const file: IFile = req.files?.file as IFile;
-                    const mimetype: string = file?.mimetype;
-                    const content: Buffer = file?.data;
-
-                    const response = await inscribe(
-                        'file',
-                        mimetype,
-                        receiveAddress,
-                        content,
-                        feeRate,
-                        padding
-                    );
-                    if (response.isSuccess) {
-                        res.status(200).send({ tx: response.data })
-                    } else {
-                        res.status(400).send({ error: { type: 1, data: response.data } })
+                const fileData = req.files?.files as any;
+                const fileArray: Array<IFile> = fileData.map((item: any) => {
+                    return {
+                        mimetype: item.mimetype,
+                        data: item.data
                     }
-                }
-
+                })
+                const feeRate: number = +req.body.feeRate;
+                const padding: number = +req.body.padding;
+                const metadata: JSON = JSON.parse(req.body.metadata);
+                const fileInscriptionData: IFileInscription = { ...req.body, feeRate: feeRate, padding: padding, files: fileArray, metadata: metadata };
+                
+                console.log('fileInscriptionData => ', fileInscriptionData)
             }
         } catch (error: any) {
             console.error(error);
             return res.status(400).send({ error });
+        }
+    }
+);
+
+// @route    POST api/estimate/delegate
+// @desc     Estimate Delegate Inscription Fee
+// @access   Private
+InscriptionRouter.post(
+    "/delegate",
+    async (req: Request, res: Response) => {
+        try {
+            if (!(req.body.receiveAddress && req.body.delegateId && req.body.feeRate && req.body.padding)) {
+                let error = [];
+                if (!req.body.receiveAddress) { error.push({ receiveAddress: 'ReceiveAddress is required' }) }
+                if (!req.body.delegateId) { error.push({ delegateId: 'DelegateId is required' }) }
+                if (!req.body.feeRate) { error.push({ feeRate: 'FeeRate is required' }) }
+                if (!req.body.padding) { error.push({ padding: 'Padding is required' }) }
+                
+                res.status(400).send({ error: { type: 0, data: error } })
+            } else {
+                const feeRate: number = +req.body.feeRate;
+                const padding: number = +req.body.padding;
+                const metadata: JSON = JSON.parse(req.body.metadata);
+                const delegateInscriptionData: IDelegateInscription = { ...req.body, feeRate: feeRate, padding: padding, metadata: metadata }
+                
+                console.log('delegateInscriptionData =>', delegateInscriptionData)
+            }
+        } catch (error: any) {
+            console.error(error);
+            return res.status(400).send({ error: error });
         }
     }
 );
