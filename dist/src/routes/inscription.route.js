@@ -12,45 +12,36 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.InscriptionRouter = void 0;
 const express_1 = require("express");
 const inscribe_controller_1 = require("../controller/inscribe.controller");
-// Create a new instance of the Express Router
+// Create a new instance of the Inscription Router
 exports.InscriptionRouter = (0, express_1.Router)();
-// @route    GET api/
-// @desc     API test
-// @access   Public
-exports.InscriptionRouter.get("/", (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    try {
-        console.log('Inscription router is running');
-        return res.json({ msg: 'success' });
-    }
-    catch (error) {
-        console.error(error);
-        return res.status(500).send({ error });
-    }
-}));
 // @route    POST api/inscribe/text
-// @desc     Text Inscription
+// @desc     Inscribe Text Inscription
 // @access   Private
 exports.InscriptionRouter.post("/text", (req, res) => __awaiter(void 0, void 0, void 0, function* () {
     try {
-        if (!(req.body.receiveAddress && req.body.content && req.body.feeRate)) {
+        if (!(req.body.receiveAddress && req.body.contents && req.body.feeRate && req.body.padding)) {
             let error = [];
             if (!req.body.receiveAddress) {
-                error.push({ receiveAddress: 'Receive Address is required' });
+                error.push({ receiveAddress: 'ReceiveAddress is required' });
             }
-            if (!req.body.content) {
-                error.push({ content: 'Content is required' });
+            if (!req.body.contents) {
+                error.push({ contents: 'Content is required' });
             }
             if (!req.body.feeRate) {
                 error.push({ feeRate: 'FeeRate is required' });
             }
-            res.status(400).send(error);
+            if (!req.body.padding) {
+                error.push({ padding: 'Padding is required' });
+            }
+            res.status(400).send({ error: { type: 0, data: error } });
         }
         else {
-            const receiveAddress = req.body.receiveAddress;
-            const content = req.body.content;
-            const feeRate = req.body.feeRate;
-            const txId = yield (0, inscribe_controller_1.inscribe)('text', 'text/plain', receiveAddress, content, feeRate);
-            res.status(200).send({ tx: txId });
+            const feeRate = +req.body.feeRate;
+            const padding = +req.body.padding;
+            const metadata = JSON.parse(req.body.metadata);
+            const contents = req.body.contents.split(',');
+            const textInscriptionData = Object.assign(Object.assign({}, req.body), { feeRate: feeRate, padding: padding, metadata: metadata, contents: contents });
+            yield (0, inscribe_controller_1.TextInscribeController)(textInscriptionData, res);
         }
     }
     catch (error) {
@@ -59,36 +50,82 @@ exports.InscriptionRouter.post("/text", (req, res) => __awaiter(void 0, void 0, 
     }
 }));
 // @route    POST api/inscribe/file
-// @desc     File Inscription
+// @desc     Inscribe File Inscription
 // @access   Private
 exports.InscriptionRouter.post("/file", (req, res) => __awaiter(void 0, void 0, void 0, function* () {
-    var _a;
+    var _a, _b, _c;
     try {
-        if (req.files === null) {
-            return res.status(400).json({ msg: 'No file uploaded' });
-        }
-        if (!(req.body.receiveAddress && req.body.feeRate)) {
+        if (!(req.body.receiveAddress && ((_a = req.files) === null || _a === void 0 ? void 0 : _a.files) && req.body.feeRate && req.body.padding)) {
             let error = [];
             if (!req.body.receiveAddress) {
-                error.push({ receiveAddress: 'Receive Address is required' });
+                error.push({ receiveAddress: 'ReceiveAddress is required' });
+            }
+            if (!((_b = req.files) === null || _b === void 0 ? void 0 : _b.files)) {
+                error.push({ file: 'File is required' });
             }
             if (!req.body.feeRate) {
                 error.push({ feeRate: 'FeeRate is required' });
             }
-            res.status(400).send(error);
+            if (!req.body.padding) {
+                error.push({ padding: 'Padding is required' });
+            }
+            res.status(400).send({ error: { type: 0, data: error } });
         }
         else {
-            const receiveAddress = req.body.receiveAddress;
-            const feeRate = req.body.feeRate;
-            const file = (_a = req.files) === null || _a === void 0 ? void 0 : _a.file;
-            const mimetype = file === null || file === void 0 ? void 0 : file.mimetype;
-            const content = file === null || file === void 0 ? void 0 : file.data;
-            const txId = yield (0, inscribe_controller_1.inscribe)('file', mimetype, receiveAddress, content, feeRate);
-            res.send({ tx: txId });
+            let fileData = (_c = req.files) === null || _c === void 0 ? void 0 : _c.files;
+            if (!Array.isArray(fileData)) {
+                fileData = [fileData];
+            }
+            const fileArray = fileData.map((item) => {
+                return {
+                    mimetype: item.mimetype,
+                    data: item.data
+                };
+            });
+            const feeRate = +req.body.feeRate;
+            const padding = +req.body.padding;
+            const metadata = JSON.parse(req.body.metadata);
+            const fileInscriptionData = Object.assign(Object.assign({}, req.body), { feeRate: feeRate, padding: padding, files: fileArray, metadata: metadata });
+            yield (0, inscribe_controller_1.FileInscribeController)(fileInscriptionData, res);
         }
     }
     catch (error) {
         console.error(error);
         return res.status(400).send({ error });
+    }
+}));
+// @route    POST api/inscribe/delegate
+// @desc     Inscribe Delegate Inscription Fee
+// @access   Private
+exports.InscriptionRouter.post("/delegate", (req, res) => __awaiter(void 0, void 0, void 0, function* () {
+    try {
+        if (!(req.body.receiveAddress && req.body.delegateId && req.body.feeRate && req.body.padding)) {
+            let error = [];
+            if (!req.body.receiveAddress) {
+                error.push({ receiveAddress: 'ReceiveAddress is required' });
+            }
+            if (!req.body.delegateId) {
+                error.push({ delegateId: 'DelegateId is required' });
+            }
+            if (!req.body.feeRate) {
+                error.push({ feeRate: 'FeeRate is required' });
+            }
+            if (!req.body.padding) {
+                error.push({ padding: 'Padding is required' });
+            }
+            res.status(400).send({ error: { type: 0, data: error } });
+        }
+        else {
+            const feeRate = +req.body.feeRate;
+            const padding = +req.body.padding;
+            const metadata = JSON.parse(req.body.metadata);
+            const delegateIds = req.body.delegateId.split(',');
+            const delegateInscriptionData = Object.assign(Object.assign({}, req.body), { feeRate: feeRate, padding: padding, metadata: metadata, delegateIds: delegateIds });
+            yield (0, inscribe_controller_1.DelegateInscribeController)(delegateInscriptionData, res);
+        }
+    }
+    catch (error) {
+        console.error(error);
+        return res.status(400).send({ error: error });
     }
 }));
